@@ -1,0 +1,47 @@
+name: Self-build
+
+# 允许自构建：手动触发即可重新爬取全站并产出 zip 产物。
+# 若目标站点对数据中心 IP 有 Cloudflare 挑战，或你的网络需走代理，
+# 请在仓库 Settings -> Secrets and variables -> Actions 里添加 HTTPS_PROXY（形如 http://host:port）。
+on:
+  workflow_dispatch:
+  schedule:
+    # 每月 1 日 00:00 UTC 自动重建一次（可按需调整或删除）
+    - cron: '0 0 1 * *'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}
+      HTTP_PROXY: ${{ secrets.HTTPS_PROXY }}
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 准备构建目录
+        run: |
+          mkdir -p build
+          cp crawl-od-wiki.js recover.js recover-history.js make-stubs.js build.js preview-server.js cdx-seeds.json overdose-wiki-cdx.json build/
+
+      - name: 一键构建（爬取 + 恢复失效内容 + 恢复历史存档）
+        working-directory: build
+        run: node build.js
+
+      - name: 打包为 zip
+        run: |
+          cd build
+          zip -r ../od-wiki_Offline_增强版.zip . -x '*.done.txt'
+          cd ..
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: od-wiki_Offline_增强版
+          path: od-wiki_Offline_增强版.zip
+          retention-days: 30

@@ -1,0 +1,6 @@
+# 临时/构建产物，不入库
+*.done.txt
+*.zip
+*.tar.gz
+node_modules/
+.DS_Store
